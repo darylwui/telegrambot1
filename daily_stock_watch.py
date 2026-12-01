@@ -121,9 +121,10 @@ def build_note_section(prices, today):
         rows.append(f"{t:<5}{strike:>7.2f}{trig:>8.2f}{price:>8.2f}{p:>+9.2f}%")
     lines.append("<pre>" + html.escape("\n".join(rows)) + "</pre>")
 
+    status = []  # outcome-at-maturity lines, shown at the bottom of the message
     if not pct:
-        lines.append("\u26aa Prices unavailable \u2014 buy-event status unknown.")
-        return lines, pct
+        status.append("\u26aa Prices unavailable \u2014 buy-event status unknown.")
+        return lines, status, pct
 
     worst = min(pct, key=pct.get)
     w_pct = pct[worst]
@@ -134,40 +135,46 @@ def build_note_section(prices, today):
     pnl_pct = (w_price / w_trig - 1) * 100
     room = (1 - w_trig / w_price) * 100  # % fall from today before trigger
 
-    lines.append("")
     if w_price < w_trig:
-        lines.append("\U0001f534 <b>Buy event if this holds at maturity</b>")
-        lines.append(
+        status.append("\U0001f534 <b>Buy event if this holds at maturity</b>")
+        status.append(
             f"Worst performer: <b>{worst}</b> {w_pct:+.2f}% vs strike "
             f"(below the \u2212{drop:.0%} line at ${w_trig:.2f})"
         )
-        lines.append(f"\u2192 Buy <b>{shares:,.0f} {worst}</b> shares @ ${w_trig:.2f} (USD {cap_usd:,})")
-        lines.append(f"\u2192 Paper loss at today's ${w_price:.2f}: <b>\u2212USD {abs(pnl):,.0f}</b> ({pnl_pct:+.2f}%)")
+        status.append(f"\u2192 Buy <b>{shares:,.0f} {worst}</b> shares @ ${w_trig:.2f} (USD {cap_usd:,})")
+        status.append(f"\u2192 Paper loss at today's ${w_price:.2f}: <b>\u2212USD {abs(pnl):,.0f}</b> ({pnl_pct:+.2f}%)")
     else:
         payout_pct = max(up * 100, w_pct)
         payout = cap_usd * payout_pct / 100
         if w_pct >= up * 100:
-            lines.append(f"\U0001f680 <b>Payout {payout_pct:.2f}% if this holds at maturity</b>")
-            lines.append(f"Worst performer: <b>{worst}</b> {w_pct:+.2f}% vs strike (above +{up:.1%})")
+            w_up = STRIKES[worst] * (1 + up)
+            cushion = (1 - w_up / w_price) * 100
+            status.append(f"\U0001f680 <b>Payout {payout_pct:.2f}% if this holds at maturity</b>")
+            status.append(f"Worst performer: <b>{worst}</b> {w_pct:+.2f}% vs strike (above +{up:.1%})")
+            status.append(f"\u2192 Payout: <b>+USD {payout:,.0f}</b> on USD {cap_usd:,}")
+            status.append(
+                f"\u2192 {worst} can fall another <b>{cushion:.2f}%</b> (to ${w_up:.2f}) "
+                f"before the payout drops to the fixed +{up:.1%}"
+            )
         else:
             near = room <= NOTE["near_pct"]
             icon = "\U0001f7e1" if near else "\U0001f7e2"
             note = " \u2014 close to the buy trigger" if near else ""
-            lines.append(f"{icon} <b>Payout +{up:.1%} if this holds at maturity</b>{note}")
-            lines.append(f"Worst performer: <b>{worst}</b> {w_pct:+.2f}% vs strike")
-        lines.append(f"\u2192 Payout: <b>+USD {payout:,.0f}</b> on USD {cap_usd:,}")
-        lines.append(
-            f"\u2192 {worst} can fall another <b>{room:.2f}%</b> (to ${w_trig:.2f}) "
-            f"before it becomes a buy event of {shares:,.0f} shares"
-        )
+            status.append(f"{icon} <b>Payout +{up:.1%} if this holds at maturity</b>{note}")
+            status.append(f"Worst performer: <b>{worst}</b> {w_pct:+.2f}% vs strike")
+            status.append(f"\u2192 Payout: <b>+USD {payout:,.0f}</b> on USD {cap_usd:,}")
+            status.append(
+                f"\u2192 {worst} can fall another <b>{room:.2f}%</b> (to ${w_trig:.2f}) "
+                f"before it becomes a buy event of {shares:,.0f} shares"
+            )
 
-    return lines, pct
+    return lines, status, pct
 
 
 def build_message(prices, earnings_map, date_str, today=None):
     today = today or datetime.date.today()
     lines = [f"<b>\U0001f4ca Daily Stock Watch \u2014 {date_str}</b>", ""]
-    note_lines, pct = build_note_section(prices, today)
+    note_lines, status_lines, pct = build_note_section(prices, today)
     lines.extend(note_lines)
 
     # Upcoming earnings summary (sorted by proximity)
@@ -219,6 +226,11 @@ def build_message(prices, earnings_map, date_str, today=None):
         else:
             over = (1 - up_px / price) * 100
             lines.append(f"  \U0001f680 {over:.1f}% above +{up:.1%} (${up_px:.2f})")
+
+    # Outcome at maturity goes last
+    lines.append("")
+    lines.append("<b>\U0001f3c1 At maturity</b>")
+    lines.extend(status_lines)
 
     return "\n".join(lines)
 
