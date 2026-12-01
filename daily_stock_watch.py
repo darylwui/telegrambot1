@@ -72,101 +72,6 @@ def fetch_earnings_data(ticker):
         pass
     return out
 
-# ── Entry / stop level computation ────────────────────────────────────────────
-
-def _atr(df, window=14):
-    high = df["High"].astype(float)
-    low  = df["Low"].astype(float)
-    prev = df["Close"].astype(float).shift(1)
-    tr = pandas_concat([high - low, (high - prev).abs(), (low - prev).abs()], axis=1).max(axis=1)
-    return float(tr.ewm(alpha=1 / window, adjust=False).mean().iloc[-1])
-
-def _rsi(series, window=14):
-    import pandas as pd
-    delta = series.diff()
-    gain = delta.clip(lower=0).ewm(alpha=1 / window, adjust=False).mean()
-    loss = (-delta.clip(upper=0)).ewm(alpha=1 / window, adjust=False).mean()
-    rs = gain / loss.replace(0, pd.NA)
-    return float((100 - 100 / (1 + rs)).iloc[-1])
-
-def fetch_levels(ticker, analyst_target=None):
-    """
-    Compute entry_low, entry_high, stop for a ticker using price history.
-    Returns dict with keys: entry_low, entry_high, stop, target, screen.
-    """
-    import pandas as pd
-    try:
-        df = yf.download(ticker, period="1y", auto_adjust=True, progress=False)
-        if df is None or df.empty or len(df) < 60:
-            return None
-        if isinstance(df.columns, pd.MultiIndex):
-            df.columns = df.columns.get_level_values(0)
-        df = df.dropna(subset=["Close"])
-        close  = df["Close"].astype(float)
-        last   = float(close.iloc[-1])
-        sma20  = float(close.rolling(20).mean().iloc[-1])
-        sma50  = float(close.rolling(50).mean().iloc[-1])
-        sma200 = float(close.rolling(200).mean().iloc[-1]) if len(close) >= 200 else None
-        high52 = float(close.tail(252).max())
-        rsi14  = _rsi(close)
-        atr14  = _atr(df)
-
-        # Pick the most relevant screen and derive levels
-        screen = None
-        entry_low = entry_high = stop = None
-
-        if sma200 and last > sma200 and rsi14 < 35 and abs(last / sma50 - 1) <= 0.05:
-            screen = "oversold_pullback"
-            entry_low  = round(last - 0.25 * atr14, 2)
-            entry_high = round(last + 0.25 * atr14, 2)
-            stop       = round(sma200 * 0.98, 2)
-
-        elif sma200 and sma20 > sma50 > sma200 and 55 <= rsi14 <= 70 and last > sma20:
-            screen = "momentum_continuation"
-            entry_low  = round(sma20 * 0.99, 2)
-            entry_high = round(sma20 * 1.015, 2)
-            stop       = round(sma50 * 0.98, 2)
-
-        elif last >= high52 * 0.99:
-            screen = "breakout"
-            entry_low  = round(high52 * 0.99, 2)
-            entry_high = round(high52 * 1.01, 2)
-            stop       = round(high52 * 0.95, 2)
-
-        elif sma200 and last > sma200 and 40 < rsi14 < 55:
-            screen = "uptrend_cooling"
-            entry_low  = round(sma50 * 0.99, 2)
-            entry_high = round(sma50 * 1.01, 2)
-            stop       = round(sma200 * 0.98, 2)
-
-        else:
-            # Fallback: bracket current price by ±0.5 ATR; stop 1.5 ATR below
-            screen = "current_level"
-            entry_low  = round(last - 0.5 * atr14, 2)
-            entry_high = round(last + 0.5 * atr14, 2)
-            stop       = round(last - 1.5 * atr14, 2)
-
-        # Use analyst mean target when it's above the entry zone, else None
-        target = None
-        if analyst_target and analyst_target > entry_high:
-            target = round(float(analyst_target), 2)
-
-        return {
-            "screen": screen,
-            "entry_low": entry_low,
-            "entry_high": entry_high,
-            "stop": stop,
-            "target": target,
-        }
-    except Exception as e:
-        print(f"fetch_levels failed for {ticker}: {e}")
-        return None
-
-# helper alias (avoids importing pandas at module level just for concat)
-def pandas_concat(frames, axis=1):
-    import pandas as pd
-    return pd.concat(frames, axis=axis)
-
 # ── Price fetch ───────────────────────────────────────────────────────────────────────
 
 def get_prices():
@@ -259,7 +164,7 @@ def build_note_section(prices, today):
     return lines, pct
 
 
-def build_message(prices, earnings_map, levels_map, date_str, today=None):
+def build_message(prices, earnings_map, date_str, today=None):
     today = today or datetime.date.today()
     lines = [f"<b>\U0001f4ca Daily Stock Watch \u2014 {date_str}</b>", ""]
     note_lines, pct = build_note_section(prices, today)
@@ -290,23 +195,30 @@ def build_message(prices, earnings_map, levels_map, date_str, today=None):
             lines.append(f"  {ticker}: {label} ({days:+d}d){tag}  {rec}{target}{eps}")
 
     lines.append("")
-    lines.append("<b>\U0001f50e Per stock</b>")
+    lines.append("<b>\U0001f4cf Distance to the key prices</b>")
+    drop, up = NOTE["trigger_drop"], NOTE["upside_pct"]
     for ticker, strike in STRIKES.items():
+        price = prices.get(ticker)
+        trig = strike * (1 - drop)
+        up_px = strike * (1 + up)
         lines.append("")
-        up = strike * (1 + NOTE["upside_pct"])
-        lines.append(f"<b>{ticker}</b>  +{NOTE['upside_pct']:.1%} level: ${up:.2f}")
-        e = earnings_map.get(ticker, {})
-        if e.get("days") is not None:
-            lines.append(f"\U0001f4c5 Earnings {e['date'].strftime('%b %d')} ({e['days']:+d}d)")
-        lv = levels_map.get(ticker)
-        if lv:
-            screen_label = lv["screen"].replace("_", " ").title()
-            lines.append(
-                f"\U0001f3af Entry: ${lv['entry_low']:.2f} \u2013 ${lv['entry_high']:.2f}"
-                f"  |  Stop: ${lv['stop']:.2f}"
-                + (f"  |  PT: ${lv['target']:.2f}" if lv.get("target") else "")
-                + f"  <i>({screen_label})</i>"
-            )
+        if price is None:
+            lines.append(f"<b>{ticker}</b>  price unavailable")
+            continue
+        lines.append(f"<b>{ticker}</b>  ${price:.2f}")
+        if price < trig:
+            gap = (1 - price / trig) * 100
+            lines.append(f"  \U0001f534 {gap:.1f}% below \u2212{drop:.0%} (${trig:.2f})")
+        else:
+            gap = (1 - trig / price) * 100
+            icon = "\U0001f7e1" if gap <= NOTE["near_pct"] else "\U0001f7e2"
+            lines.append(f"  {icon} {gap:.1f}% above \u2212{drop:.0%} (${trig:.2f})")
+        if price < up_px:
+            need = (up_px / price - 1) * 100
+            lines.append(f"  \U0001f3af needs +{need:.1f}% to reach +{up:.1%} (${up_px:.2f})")
+        else:
+            over = (1 - up_px / price) * 100
+            lines.append(f"  \U0001f680 {over:.1f}% above +{up:.1%} (${up_px:.2f})")
 
     return "\n".join(lines)
 
@@ -352,16 +264,7 @@ def main():
             print(f"earnings fetch failed for {ticker}: {e}")
             earnings_map[ticker] = {}
 
-    levels_map = {}
-    for ticker in STRIKES:
-        try:
-            analyst_target = (earnings_map.get(ticker) or {}).get("target")
-            levels_map[ticker] = fetch_levels(ticker, analyst_target)
-        except Exception as e:
-            print(f"levels fetch failed for {ticker}: {e}")
-            levels_map[ticker] = None
-
-    msg = build_message(prices, earnings_map, levels_map, date_str, now_sgt.date())
+    msg = build_message(prices, earnings_map, date_str, now_sgt.date())
 
     for i, chunk in enumerate(split_message(msg), 1):
         result = post(chunk)
