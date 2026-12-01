@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
 """
 Daily stock watch: fetches live prices, computes deltas vs strikes,
-and posts a formatted bear/bull summary to Telegram.
-
-Update THESES quarterly as earnings dates, capex guidance, and
-macro catalysts evolve.
+and posts a structured-note status summary to Telegram.
 """
 import html
 import os
@@ -35,60 +32,6 @@ NOTE = {
     "upside_pct": 0.265,    # +26.5% reference level per stock
     "near_pct": 3.0,        # amber warning when within this % of the trigger
 }
-
-# Update each quarter as catalysts change
-THESES = {
-    "AMZN": {
-        "bull": (
-            "AWS re-accelerated for a fifth straight quarter to +37% YoY ($42.2B) in Q2 2026, "
-            "with backlog at $496B and growing triple digits; group revenue +20% to $200.6B, "
-            "operating income +43%. Q3 2026 earnings Oct 29 (guided $197–202B revenue)."
-        ),
-        "bear": (
-            "2026 capex raised to ~$220B (from ~$200B) as memory costs climb — FCF stays "
-            "under pressure; AWS is capacity-constrained, so growth depends on getting new "
-            "data centres online; retail still exposed to tariffs and consumer softness."
-        ),
-    },
-    "GOOG": {
-        "bull": (
-            "Google Cloud revenue +82% YoY to $24.8B in Q2 2026 with a 35.6% operating margin "
-            "and $514B backlog; group revenue +24% to $119.8B. Q3 2026 earnings Oct 28 — "
-            "watch whether Cloud growth holds above 70%."
-        ),
-        "bear": (
-            "2026 capex guidance lifted to $195–205B and management expects a significant "
-            "further increase in 2027; Q2 free cash flow turned negative (−$5.9B); "
-            "AI chat assistants keep chipping at traditional Search usage."
-        ),
-    },
-    "META": {
-        "bull": (
-            "Q3 2026 (reported Oct 21) revenue +26% YoY to $64.6B, and Q4 guided to "
-            "$73–76B, above consensus — AI-driven ad targeting is still lifting pricing "
-            "and volume. Ex-legal charge, 2026 operating income tracking above 2025."
-        ),
-        "bear": (
-            "A $9.9B youth-mental-health settlement hit Q3 profit; 2026 capex narrowed up "
-            "to $135–145B with Q3 alone at $34.9B; Reality Labs still losing $18–19B "
-            "this year. Next earnings late January."
-        ),
-    },
-    "NVDA": {
-        "bull": (
-            "Q2 FY2027 revenue +106% YoY to $96.2B, data centre +117% to $89.0B, gross "
-            "margin 75%; Q3 guided to $108B (above ~$104B consensus) and management is "
-            "targeting ~70% growth in FY2028. Q3 earnings expected Nov 17."
-        ),
-        "bear": (
-            "Guidance assumes zero China data-centre revenue, so policy remains a swing "
-            "factor; hyperscalers are ~55% of data-centre sales — any capex digestion "
-            "hits directly; rising memory costs are a margin watch-point."
-        ),
-    },
-}
-
-from macro_config import MACRO
 
 BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 CHAT_ID   = os.environ["TELEGRAM_CHAT_ID"]
@@ -322,15 +265,6 @@ def build_message(prices, earnings_map, levels_map, date_str, today=None):
     note_lines, pct = build_note_section(prices, today)
     lines.extend(note_lines)
 
-    lines.append("")
-    lines.append("<b>\U0001f310 Macro Outlook</b>")
-    lines.append("<b>Key risks</b>")
-    for r in MACRO["risks"]:
-        lines.append(f"  \u26a0\ufe0f {r}")
-    lines.append("<b>Watch</b>")
-    for w in MACRO["watch"]:
-        lines.append(f"  \U0001f4cc {w}")
-
     # Upcoming earnings summary (sorted by proximity)
     upcoming = sorted(
         [(t, e) for t, e in earnings_map.items() if e.get("days") is not None],
@@ -373,18 +307,6 @@ def build_message(prices, earnings_map, levels_map, date_str, today=None):
                 + (f"  |  PT: ${lv['target']:.2f}" if lv.get("target") else "")
                 + f"  <i>({screen_label})</i>"
             )
-
-    lines.append("")
-    lines.append("<b>Bear \U0001f43b / Bull \U0001f402 \u2014 earnings outlook</b>")
-    for ticker in STRIKES:
-        lines.append("")
-        lines.append(f"<b>{ticker}</b>")
-        e = earnings_map.get(ticker, {})
-        if e.get("days") is not None:
-            eps = f" | EPS est ${e['eps_est']:.2f}" if e["eps_est"] is not None else ""
-            lines.append(f"\U0001f4c5 Earnings {e['date'].strftime('%b %d')} ({e['days']:+d}d){eps}")
-        lines.append(f"\U0001f402 {THESES[ticker]['bull']}")
-        lines.append(f"\U0001f43b {THESES[ticker]['bear']}")
 
     return "\n".join(lines)
 
