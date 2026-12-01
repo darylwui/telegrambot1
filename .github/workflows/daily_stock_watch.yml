@@ -8,6 +8,7 @@ on:
 jobs:
   post:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -22,4 +23,27 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python daily_stock_watch.py
+        # Exit code 2 = a price couldn't be fetched: wait and re-run (up to 4
+        # attempts, 10 min apart). Only the last attempt sends a "not sent"
+        # alert. Any other failure stops immediately (no duplicate posts).
+        run: |
+          max=4
+          for attempt in $(seq 1 $max); do
+            echo "::group::Attempt $attempt of $max"
+            [ "$attempt" -eq "$max" ] && export FINAL_ATTEMPT=1
+            set +e
+            python daily_stock_watch.py
+            code=$?
+            set -e
+            echo "::endgroup::"
+            if [ "$code" -ne 2 ]; then
+              exit $code
+            fi
+            if [ "$attempt" -lt "$max" ]; then
+              echo "Prices missing; clearing yfinance cache and retrying in 10 minutes."
+              rm -rf ~/.cache/py-yfinance
+              sleep 600
+            fi
+          done
+          echo "::error::Prices still missing after $max attempts; report not sent."
+          exit 1

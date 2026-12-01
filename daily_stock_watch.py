@@ -296,18 +296,19 @@ def main():
     prices = get_prices()
 
     # The outcome depends on the worst of ALL stocks, so never send a report
-    # with a missing price: alert instead and fail the run.
+    # with a missing price. Exit code 2 tells the workflow to retry later;
+    # only the workflow's final attempt (FINAL_ATTEMPT=1) sends an alert.
     missing = [t for t, p in prices.items() if p is None]
     if missing:
-        alert = (
-            f"<b>⚠️ Daily Stock Watch — {date_str}: not sent</b>\n"
-            f"Couldn't get a price for {', '.join(missing)} after several retries, "
-            f"so the payout / buy-event status would be inaccurate. "
-            f"Re-run the workflow, or wait for the next scheduled run."
-        )
-        print(f"Missing prices for {missing}; sending alert instead of report.")
-        post(alert)
-        sys.exit(1)
+        print(f"Missing prices for {missing}; report not sent.")
+        if os.environ.get("FINAL_ATTEMPT") == "1":
+            post(
+                f"<b>⚠️ Daily Stock Watch — {date_str}: not sent</b>\n"
+                f"Couldn't get a price for {', '.join(missing)} after retrying for about "
+                f"30 minutes, so the payout / buy-event status would be inaccurate. "
+                f"Re-run the workflow later, or wait for the next scheduled run."
+            )
+        sys.exit(2)
 
     earnings_map = {}
     for ticker in STRIKES:
