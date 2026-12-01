@@ -76,13 +76,32 @@ def fetch_earnings_data(ticker):
 
 def get_prices():
     tickers = list(STRIKES.keys())
-    data = yf.download(tickers, period="2d", auto_adjust=True, progress=False)
-    prices = {}
+    prices = {t: None for t in tickers}
+    # threads=False: parallel downloads share yfinance's SQLite cache and can
+    # fail with "database is locked".
+    try:
+        data = yf.download(tickers, period="5d", auto_adjust=True, progress=False, threads=False)
+        for t in tickers:
+            try:
+                prices[t] = round(float(data["Close"][t].dropna().iloc[-1]), 2)
+            except Exception:
+                pass
+    except Exception as e:
+        print(f"batch price download failed: {e}")
+
+    # Retry any ticker that still has no price, one at a time, backing off
+    # (5s, 10s, 20s, 40s, 60s ≈ 2 min worst case)
     for t in tickers:
-        try:
-            prices[t] = round(float(data["Close"][t].dropna().iloc[-1]), 2)
-        except Exception:
-            prices[t] = None
+        for attempt, wait in enumerate([5, 10, 20, 40, 60], 1):
+            if prices[t] is not None:
+                break
+            try:
+                close = yf.Ticker(t).history(period="5d", auto_adjust=True)["Close"].dropna()
+                prices[t] = round(float(close.iloc[-1]), 2)
+                print(f"price for {t} fetched on retry {attempt}")
+            except Exception as e:
+                print(f"price retry {attempt} failed for {t}: {e}")
+                time.sleep(wait)
     return prices
 
 # ── Message builder ──────────────────────────────────────────────────────────────────
@@ -125,6 +144,13 @@ def build_note_section(prices, today):
     if not pct:
         status.append("\u26aa Prices unavailable \u2014 buy-event status unknown.")
         return lines, status, pct
+
+    missing = [t for t in STRIKES if t not in pct]
+    if missing:
+        status.append(
+            f"⚠️ <b>No price for {', '.join(missing)}</b> — the outcome below "
+            f"ignores {'it' if len(missing) == 1 else 'them'} and may be wrong."
+        )
 
     worst = min(pct, key=pct.get)
     w_pct = pct[worst]
@@ -268,6 +294,21 @@ def main():
     date_str = now_sgt.strftime("%Y-%m-%d")
 
     prices = get_prices()
+
+    # The outcome depends on the worst of ALL stocks, so never send a report
+    # with a missing price: alert instead and fail the run.
+    missing = [t for t, p in prices.items() if p is None]
+    if missing:
+        alert = (
+            f"<b>⚠️ Daily Stock Watch — {date_str}: not sent</b>\n"
+            f"Couldn't get a price for {', '.join(missing)} after several retries, "
+            f"so the payout / buy-event status would be inaccurate. "
+            f"Re-run the workflow, or wait for the next scheduled run."
+        )
+        print(f"Missing prices for {missing}; sending alert instead of report.")
+        post(alert)
+        sys.exit(1)
+
     earnings_map = {}
     for ticker in STRIKES:
         try:
