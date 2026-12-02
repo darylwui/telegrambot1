@@ -39,6 +39,9 @@ CACHE_FILE = "earnings_cache.json"
 
 MAX_WORKERS = 12  # parallel yfinance fetches
 MAX_IDEAS = 8     # non-portfolio cards shown
+MAX_CREDIBLE_UPSIDE = 50  # analyst upside above this is treated as stale/outlier
+BIG_MOVE = 8              # avg |earnings move| % that makes a name a big mover
+SCORE_COIN_FLIP = -1      # play score sentinel: big mover with no directional edge
 
 # Revision-momentum thresholds, mechanical from data
 REVISION_BULLISH_THRESHOLD = 0.02   # current consensus > 30d-ago by 2%+
@@ -265,7 +268,9 @@ def _buy_verdict(d: dict) -> tuple[str, str, int]:
 
     upside = d.get("target_upside_pct")
     if upside is not None:
-        if upside >= 20:
+        if upside > MAX_CREDIBLE_UPSIDE:
+            cons.append(f"target +{upside:.0f}% looks stale — ignored")
+        elif upside >= 20:
             score += 2; pros.append(f"target +{upside:.0f}%")
         elif upside >= 10:
             score += 1; pros.append(f"target +{upside:.0f}%")
@@ -309,30 +314,37 @@ def _buy_verdict(d: dict) -> tuple[str, str, int]:
 
 def _earnings_play_verdict(d: dict) -> tuple[str, str, int]:
     """
-    Mechanical earnings-play call. Returns (label, reason, score).
-    A name that historically barely moves on earnings is never a play.
+    Should you hold the stock *through* the report? Returns (label, reason, score).
+
+    Average move size is risk, not edge: a ±20% mover is a coin flip unless it
+    has actually risen after most reports. Beating estimates alone doesn't count —
+    what matters is whether the stock rose when it beat.
     """
     avg_move = d.get("avg_abs_move")
-    if avg_move is None:
-        return "⏭️ Skip", "no earnings-move history", 0
+    moves = d.get("moves") or []
+    if avg_move is None or len(moves) < 3:
+        return "⏭️ Skip", "not enough earnings history", 0
     if avg_move < 3:
         return "⏭️ Skip", f"too quiet (avg move {avg_move:.1f}%)", 0
 
-    score = 0
-    pros: list[str] = []
-    cons: list[str] = []
-    if avg_move >= 8:
-        score += 2; pros.append(f"avg move {avg_move:.1f}%")
-    elif avg_move >= 5:
-        score += 1; pros.append(f"avg move {avg_move:.1f}%")
+    n = len(moves)
+    up = d.get("up_moves") or 0
+    record = f"rose after {up} of last {n} reports, avg move ±{avg_move:.0f}%"
+    beats_m = d.get("beats_with_move") or 0
+    beat_rose = d.get("beat_rose") or 0
 
-    n = d.get("past_n") or 0
-    if n >= 3:
-        beat_rate = (d.get("beats") or 0) / n
-        if beat_rate >= 0.75:
-            score += 1; pros.append(f"beats {d['beats']}/{n}")
-        elif beat_rate <= 0.25:
-            score -= 1; cons.append("weak beat record")
+    if up / n < 0.75:
+        if avg_move >= BIG_MOVE:
+            return "⚠️ Coin flip — wait for the print", record, SCORE_COIN_FLIP
+        return "⏭️ Skip", record, 0
+
+    score = 2
+    pros = [record]
+    cons: list[str] = []
+    if beats_m >= 3 and beat_rose == beats_m:
+        score += 1; pros.append(f"rose after all {beats_m} beats")
+    elif beats_m >= 2 and beat_rose < beats_m / 2:
+        score -= 1; cons.append(f"fell after {beats_m - beat_rose} of {beats_m} beats")
 
     rev_delta = d.get("revision_delta_pct")
     if rev_delta is not None:
@@ -342,9 +354,9 @@ def _earnings_play_verdict(d: dict) -> tuple[str, str, int]:
             score -= 1; cons.append("↓ revs")
 
     if score >= 3:
-        label = "🎯 Strong ER play"
+        label = "🎯 Holds up on earnings"
     elif score == 2:
-        label = "🎲 Small-size ER play"
+        label = "🎲 Small-size only"
     else:
         label = "⏭️ Skip"
     return label, _join_reasons(pros, cons), score
@@ -434,8 +446,17 @@ def _dossier_for_ticker(tk: str, cache: dict) -> Optional[dict]:
     # unrelated price action, so skip it rather than report wrong numbers.
     moves: list[float] = []
     avg_abs_move = None
+    beat_rose = beats_with_move = 0
     if announcement_dates:
-        moves = _historical_moves(hist, list(announcement_dates[:4]))
+        surprises = past["Surprise(%)"].tolist() if "Surprise(%)" in past.columns else []
+        for i, dt in enumerate(announcement_dates[:4]):
+            m = _historical_moves(hist, [dt])
+            if not m:
+                continue
+            moves.append(m[0])
+            if i < len(surprises) and pd.notna(surprises[i]) and surprises[i] > 0:
+                beats_with_move += 1
+                beat_rose += m[0] > 0
         avg_abs_move = (sum(abs(m) for m in moves) / len(moves)) if moves else None
 
     rsi = _rsi_from_hist(hist)
@@ -495,6 +516,9 @@ def _dossier_for_ticker(tk: str, cache: dict) -> Optional[dict]:
         "past_n": len(past),
         "moves": moves,
         "avg_abs_move": avg_abs_move,
+        "up_moves": sum(1 for m in moves if m > 0),
+        "beat_rose": beat_rose,
+        "beats_with_move": beats_with_move,
         "revision_label": rev_label,
         "revision_delta_pct": rev_delta,
     }
@@ -639,8 +663,9 @@ def build_earnings_spotlight_section() -> Optional[str]:
 
 # ── Tiered view (used by the Portfolio Watch message) ──
 
-TIER_GOOD = "good"    # buy signal + big, reliable earnings move
-TIER_SMALL = "small"  # decent setup, smaller or less reliable move
+TIER_GOOD = "good"    # buy signal + stock has risen after most reports
+TIER_SMALL = "small"  # decent setup, weaker earnings record
+TIER_AFTER = "after"  # buy signal but big coin-flip mover — buy after the print
 TIER_WATCH = "watch"  # something on one verdict, no clear edge
 
 
@@ -648,7 +673,9 @@ def _tier(d: dict) -> Optional[str]:
     buy, play = d["buy_score"], d["play_score"]
     if buy >= 2 and play >= 3:
         return TIER_GOOD
-    if buy >= 4 or (buy >= 2 and play >= 2):
+    if buy >= 2 and play == SCORE_COIN_FLIP:
+        return TIER_AFTER
+    if buy >= 2 and play >= 2:
         return TIER_SMALL
     if buy >= 2 or play >= 2:
         return TIER_WATCH
@@ -675,8 +702,10 @@ def _tier_line(d: dict) -> str:
         bits.append("oversold")
     if d.get("past_n"):
         bits.append(f"beat {d['beats']} of last {d['past_n']}")
+    if d.get("moves"):
+        bits.append(f"rose after {d.get('up_moves', 0)} of {len(d['moves'])} reports")
     if d.get("avg_abs_move") is not None:
-        bits.append(f"avg move {d['avg_abs_move']:.0f}%")
+        bits.append(f"avg move ±{d['avg_abs_move']:.0f}%")
     head = f"<b>{d['ticker']}</b> · {when}" + (f" {sess}" if sess else "")
     return f"   → {head} · {', '.join(bits)}"
 
@@ -691,7 +720,7 @@ def build_earnings_tiers_section(holdings_calendar: Optional[list] = None) -> Op
     held = _held_tickers()
     others = [d for d in dossiers if d["ticker"] not in held]
 
-    tiers: dict[str, list[dict]] = {TIER_GOOD: [], TIER_SMALL: [], TIER_WATCH: []}
+    tiers: dict[str, list[dict]] = {TIER_GOOD: [], TIER_SMALL: [], TIER_AFTER: [], TIER_WATCH: []}
     quiet: list[str] = []
     for d in others:
         t = _tier(d)
@@ -699,7 +728,7 @@ def build_earnings_tiers_section(holdings_calendar: Optional[list] = None) -> Op
             tiers[t].append(d)
         else:
             quiet.append(d["ticker"])
-    for t in (TIER_GOOD, TIER_SMALL):
+    for t in (TIER_GOOD, TIER_SMALL, TIER_AFTER):
         tiers[t].sort(key=lambda x: (x["next_date"], -(x["buy_score"] + x["play_score"])))
         del tiers[t][MAX_IDEAS:]
 
@@ -708,11 +737,14 @@ def build_earnings_tiers_section(holdings_calendar: Optional[list] = None) -> Op
 
     lines = [f"📅 <b><u>Earnings to Take Note Of</u></b> <i>— next {HORIZON_DAYS} days</i>"]
     if tiers[TIER_GOOD]:
-        lines.append("🎯 <b>Good plays</b> <i>(buy signal + big, reliable earnings move)</i>")
+        lines.append("🎯 <b>Holds up on earnings</b> <i>(buy signal + stock rose after most past reports)</i>")
         lines.extend(_tier_line(d) for d in tiers[TIER_GOOD])
     if tiers[TIER_SMALL]:
-        lines.append("🟢 <b>Worth a small position</b> <i>(decent setup, smaller move)</i>")
+        lines.append("🟢 <b>Small position only</b> <i>(decent setup, weaker earnings record)</i>")
         lines.extend(_tier_line(d) for d in tiers[TIER_SMALL])
+    if tiers[TIER_AFTER]:
+        lines.append("⚠️ <b>Big movers — wait for the print</b> <i>(good setup, but past reactions swing both ways; buy after the report if it holds)</i>")
+        lines.extend(_tier_line(d) for d in tiers[TIER_AFTER])
     watch = sorted(d["ticker"] for d in tiers[TIER_WATCH])
     if watch or quiet:
         lines.append("⚪ <b>Watch only</b> <i>(no clear edge)</i>")

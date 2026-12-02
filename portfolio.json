@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-10",
+  "updated": "2026-12-02",
   "positions": [
     {"ticker": "ADBE", "shares": 18,  "cost": 352.081},
     {"ticker": "AMZN", "shares": 50,  "cost": 183.389},
@@ -10,6 +10,8 @@
     {"ticker": "CRWV", "shares": 70,  "cost": 75.9},
     {"ticker": "GOOG", "shares": 40,  "cost": 240.538},
     {"ticker": "IREN", "shares": 100, "cost": 33.995},
+    {"ticker": "MDB",  "shares": 10,  "cost": 333.0},
+    {"ticker": "MRVL", "shares": 30,  "cost": 151.0},
     {"ticker": "MSFT", "shares": 20,  "cost": 338.235},
     {"ticker": "NFLX", "shares": 100, "cost": 78.368},
     {"ticker": "NOW",  "shares": 80,  "cost": 109.2},

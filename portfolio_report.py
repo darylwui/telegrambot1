@@ -398,6 +398,7 @@ def filter_time_sensitive(snapshots: dict, session: str) -> list[tuple]:
 ADD_BLOCK_ER_DAYS = 5      # no adds this close to an earnings print
 ADD_BLOCK_RSI = 65         # no adds into overbought names
 ADD_BLOCK_SMA20_EXT = 8.0  # no adds when px is this % above SMA20
+MAX_CREDIBLE_UPSIDE = 50.0   # analyst targets further than this are usually stale (not yet cut after a drop)
 
 
 def _fmt_gain(pnl_pct: float) -> str:
@@ -444,6 +445,8 @@ def score_position(px, target_mean, pnl_pct, rating_score, portfolio_pct, rsi, e
     if pnl_pct <= -25 and rating_score >= 2:
         # Only after the stock has stopped falling (back above its 20-day avg — checked below).
         buy_reason = f"Underwater {pnl_pct:.0f}% + buy rating, back above 20-day avg"
+    elif upside > MAX_CREDIBLE_UPSIDE:
+        buy_reason = None   # target likely stale — don't treat it as a buy signal
     elif upside >= 25 and rating_score >= 2:
         buy_reason = f"+{upside:.0f}% upside + buy rating"
     elif upside >= 15 and rating_score >= 2 and portfolio_pct < 3:
