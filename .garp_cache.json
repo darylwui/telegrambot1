@@ -386,15 +386,15 @@
     },
     "MRVL": {
       "values": {
-        "tPE": 64.61643,
-        "fPE": 30.435202,
-        "DE": 28.97,
-        "EPSg": -0.804,
-        "PEG": 1.06,
-        "MCap": 169348677632,
+        "tPE": 50.549343,
+        "fPE": 20.782505,
+        "DE": 28.525,
+        "EPSg": 0.5,
+        "PEG": 8.78,
+        "MCap": 138267017216,
         "sector": "Technology"
       },
-      "cached_at": 1784368635
+      "cached_at": 1796195386
     },
     "ARM": {
       "values": {
@@ -1175,6 +1175,18 @@
         "sector": "Technology"
       },
       "cached_at": 1784368647
+    },
+    "MDB": {
+      "values": {
+        "tPE": 454.05405,
+        "fPE": 42.12997,
+        "DE": 1.846,
+        "EPSg": null,
+        "PEG": 1.67,
+        "MCap": 27025127424,
+        "sector": "Technology"
+      },
+      "cached_at": 1796195386
     }
   }
 }
