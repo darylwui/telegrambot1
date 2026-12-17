@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-02",
+  "updated": "2026-12-18",
   "positions": [
     {"ticker": "ADBE", "shares": 18,  "cost": 352.081},
     {"ticker": "AMZN", "shares": 50,  "cost": 183.389},
@@ -18,7 +18,6 @@
     {"ticker": "NVDA", "shares": 400, "cost": 186.862},
     {"ticker": "RDDT", "shares": 100, "cost": 155.564},
     {"ticker": "SE",   "shares": 200, "cost": 133.252},
-    {"ticker": "SNOW", "shares": 20,  "cost": -28.75},
     {"ticker": "TEAM", "shares": 30,  "cost": 89.055},
     {"ticker": "TSM",  "shares": 40,  "cost": 257.576}
   ]
