@@ -2,51 +2,51 @@
   "entries": {
     "ADBE": {
       "values": {
-        "tPE": 11.378762,
-        "fPE": 6.732117,
+        "tPE": 10.945975,
+        "fPE": 6.5770187,
         "DE": 53.803,
         "EPSg": 0.078,
-        "PEG": 1.5,
-        "MCap": 80910786560,
+        "PEG": 0.87,
+        "MCap": 78855815168,
         "sector": "Technology"
       },
-      "cached_at": 1797057523
+      "cached_at": 1797889537
     },
     "AMZN": {
       "values": {
-        "tPE": 20.07876,
-        "fPE": 23.08864,
+        "tPE": 21.796282,
+        "fPE": 24.66484,
         "DE": 49.681,
         "EPSg": -0.031,
         "PEG": 0.57,
-        "MCap": 2729127968768,
+        "MCap": 2915438166016,
         "sector": "Consumer Cyclical"
       },
-      "cached_at": 1797057523
+      "cached_at": 1797889537
     },
     "AVGO": {
       "values": {
-        "tPE": 37.679913,
-        "fPE": 11.41652,
-        "DE": 50.87,
-        "EPSg": 0.846,
-        "PEG": 0.94,
-        "MCap": 1674589372416,
+        "tPE": 42.71261,
+        "fPE": 13.027967,
+        "DE": 51.901,
+        "EPSg": 0.845,
+        "PEG": 0.95,
+        "MCap": 1912585977856,
         "sector": "Technology"
       },
-      "cached_at": 1797057523
+      "cached_at": 1797889537
     },
     "BLSH": {
       "values": {
         "tPE": null,
-        "fPE": 31.473213,
+        "fPE": 32.208508,
         "DE": 16.386,
         "EPSg": 34.7,
         "PEG": null,
-        "MCap": 3207362560,
+        "MCap": 3719934208,
         "sector": "Technology"
       },
-      "cached_at": 1797057524
+      "cached_at": 1797889538
     },
     "BTGO": {
       "values": {
@@ -63,134 +63,134 @@
     "COIN": {
       "values": {
         "tPE": null,
-        "fPE": 39.159237,
+        "fPE": 38.87818,
         "DE": 49.395,
         "EPSg": 0.674,
         "PEG": null,
-        "MCap": 25822375936,
+        "MCap": 25637042176,
         "sector": "Financial Services"
       },
-      "cached_at": 1797057524
+      "cached_at": 1797889538
     },
     "CRWD": {
       "values": {
-        "tPE": 1928.3334,
-        "fPE": 139.45724,
+        "tPE": 1970.1539,
+        "fPE": 154.31703,
         "DE": 13.834,
         "EPSg": null,
         "PEG": null,
-        "MCap": 238480031744,
+        "MCap": 263956381696,
         "sector": "Technology"
       },
-      "cached_at": 1797057524
+      "cached_at": 1797889538
     },
     "CRWV": {
       "values": {
         "tPE": null,
-        "fPE": -25.38656,
+        "fPE": -33.795773,
         "DE": 1645.242,
         "EPSg": null,
         "PEG": null,
-        "MCap": 22947373056,
+        "MCap": 30893076480,
         "sector": "Technology"
       },
-      "cached_at": 1797057524
+      "cached_at": 1797889539
     },
     "GOOG": {
       "values": {
-        "tPE": 14.017999,
-        "fPE": 17.186779,
+        "tPE": 14.750774,
+        "fPE": 18.564928,
         "DE": 22.187,
         "EPSg": -0.262,
-        "PEG": 0.49,
-        "MCap": 3255450992640,
+        "PEG": 0.48,
+        "MCap": 3514485702656,
         "sector": "Communication Services"
       },
-      "cached_at": 1797057524
+      "cached_at": 1797889539
     },
     "IREN": {
       "values": {
         "tPE": null,
-        "fPE": 44.666668,
+        "fPE": 30.0,
         "DE": 199.668,
         "EPSg": null,
         "PEG": null,
-        "MCap": 5117750272,
+        "MCap": 5728824320,
         "sector": "Financial Services"
       },
-      "cached_at": 1797057525
+      "cached_at": 1797889539
     },
     "MSFT": {
       "values": {
-        "tPE": 22.959812,
-        "fPE": 18.157234,
+        "tPE": 23.943634,
+        "fPE": 18.935265,
         "DE": 28.465,
         "EPSg": 0.323,
-        "PEG": 1.51,
-        "MCap": 3266857140224,
+        "PEG": 1.39,
+        "MCap": 3406840987648,
         "sector": "Technology"
       },
-      "cached_at": 1797057525
+      "cached_at": 1797889540
     },
     "NFLX": {
       "values": {
-        "tPE": 17.887283,
-        "fPE": 16.466106,
+        "tPE": 17.917614,
+        "fPE": 16.78523,
         "DE": 59.857,
         "EPSg": 0.475,
-        "PEG": 0.67,
-        "MCap": 254140514304,
+        "PEG": 0.68,
+        "MCap": 258985984000,
         "sector": "Communication Services"
       },
-      "cached_at": 1797057525
+      "cached_at": 1797889540
     },
     "NOW": {
       "values": {
-        "tPE": 54.35252,
-        "fPE": 15.722584,
+        "tPE": 56.539566,
+        "fPE": 16.41978,
         "DE": 64.256,
         "EPSg": -0.442,
-        "PEG": 1.38,
-        "MCap": 78414635008,
+        "PEG": 1.26,
+        "MCap": 81569890304,
         "sector": "Technology"
       },
-      "cached_at": 1797057525
+      "cached_at": 1797889540
     },
     "NVDA": {
       "values": {
-        "tPE": 13.6981735,
-        "fPE": 7.658668,
+        "tPE": 14.825996,
+        "fPE": 8.508985,
         "DE": 14.517,
         "EPSg": 1.077,
         "PEG": 0.15,
-        "MCap": 3060719943680,
+        "MCap": 3394560065536,
         "sector": "Technology"
       },
-      "cached_at": 1797057525
+      "cached_at": 1797889541
     },
     "RDDT": {
       "values": {
-        "tPE": 19.342857,
-        "fPE": 10.414938,
+        "tPE": 23.15102,
+        "fPE": 12.4654,
         "DE": 0.877,
         "EPSg": 0.749,
         "PEG": 0.16,
-        "MCap": 18301423616,
+        "MCap": 21904553984,
         "sector": "Communication Services"
       },
-      "cached_at": 1797057526
+      "cached_at": 1797889541
     },
     "SE": {
       "values": {
-        "tPE": 25.363321,
-        "fPE": 15.509782,
+        "tPE": 26.117239,
+        "fPE": 16.026068,
         "DE": 24.943,
         "EPSg": 0.322,
-        "PEG": 0.83,
-        "MCap": 44895117312,
+        "PEG": 0.81,
+        "MCap": 46389579776,
         "sector": "Consumer Cyclical"
       },
-      "cached_at": 1797057526
+      "cached_at": 1797889541
     },
     "SNOW": {
       "values": {
@@ -206,27 +206,27 @@
     },
     "TEAM": {
       "values": {
-        "tPE": 394.29034,
-        "fPE": 18.251865,
+        "tPE": 392.57574,
+        "fPE": 19.344917,
         "DE": 134.733,
         "EPSg": null,
         "PEG": null,
-        "MCap": 30783989760,
+        "MCap": 32627554304,
         "sector": "Technology"
       },
-      "cached_at": 1797057526
+      "cached_at": 1797889542
     },
     "TSM": {
       "values": {
-        "tPE": 21.889551,
-        "fPE": 14.134781,
+        "tPE": 23.340286,
+        "fPE": 15.284832,
         "DE": 15.188,
         "EPSg": 0.687,
-        "PEG": 0.63,
-        "MCap": 1716567015424,
+        "PEG": 0.66,
+        "MCap": 1856964788224,
         "sector": "Technology"
       },
-      "cached_at": 1797057526
+      "cached_at": 1797889542
     },
     "AAPL": {
       "values": {
